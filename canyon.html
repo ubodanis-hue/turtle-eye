@@ -139,7 +139,7 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
     <button id="goKbd" class="alt">키보드·터치로 해보기</button>
   </div>
   <p id="msg" class="small" style="margin-top:12px"></p>
-  <p class="small" style="opacity:.5;margin:0">버전 6</p>
+  <p class="small" style="opacity:.5;margin:0">버전 7</p>
   <p class="small">자연스러운 깜빡임은 점프로 치지 않아요. 키보드: ←/→ 회전, 스페이스 점프, ↑ 누르고 있기 숨쉬기. 터치: 화면 왼쪽·오른쪽 탭 회전, 가운데 탭 점프, 위쪽 누르고 있기 숨쉬기.</p>
   <p class="small">카메라 영상은 이 기기 안에서만 처리돼요. <a href="index.html">9칸 암초 피하기 모드</a></p>
 </div></section>
@@ -388,6 +388,7 @@ function startGame(){
   S.segs.push(makeSeg(null));ensure();
   show(null);$('hud').classList.add('on');hud();
   S.fx.push({x:TX,y:TY-U*2.2,t:0,txt:'출발!',big:1});sfx('start');window.Snd?.play(true);window.Snd?.duck(false);
+  setTimeout(()=>{if(window.Snd&&(Snd.music||Snd.effects)&&!Snd.running())window.__toast?.('소리가 안 나면 일시정지를 눌렀다가 계속하기를 눌러 주세요.',5000)},1200);
 }
 function hurt(msg){
   if(S.inv>0)return false;
@@ -612,7 +613,7 @@ function readOpts(){S.dur=+document.querySelector('input[name=dur]:checked').val
 $('sens').addEventListener('input',readOpts);readOpts();
 $('goCam').addEventListener('click',async()=>{
   initAudio();readOpts();const b=$('goCam');b.disabled=true;
-  try{await initCam();S.input='cam';$('cam').classList.add('on');startCalib()}
+  try{await initCam();window.Snd?.unlock();S.input='cam';$('cam').classList.add('on');startCalib()}
   catch(e){$('msg').textContent=(e&&e.name==='NotAllowedError')?'카메라 권한이 거부됐어요. 브라우저 주소창에서 카메라를 허용해 주세요.':'카메라를 시작하지 못했어요: '+(e?.message||e)}
   finally{b.disabled=false}
 });

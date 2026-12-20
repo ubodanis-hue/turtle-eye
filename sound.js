@@ -1,6 +1,6 @@
 // 거북이 눈운동 — 배경음악과 효과음 (Web Audio로 직접 만들어 내려받을 파일이 없음)
 (() => {
-  let ac = null, master, musicBus, sfxBus, padLP, echoIn, noiseBuf;
+  let ac = null, meter = null, silentEl = null, master, musicBus, sfxBus, padLP, echoIn, noiseBuf;
   let musicOn = true, sfxOn = true, playing = false, ducked = false;
   let timer = null, nextT = 0, step = 0;
   try {
@@ -20,14 +20,17 @@
   function init() {
     if (ac) { ac.resume?.(); return }
     try { ac = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return }
-    master = ac.createGain(); master.gain.value = .9; master.connect(ac.destination);
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = .005; comp.release.value = .2;
+    master = ac.createGain(); master.gain.value = 1.6; master.connect(comp); comp.connect(ac.destination);
+    meter = ac.createAnalyser(); meter.fftSize = 1024; comp.connect(meter);
     // soft echo, like sound under water
     echoIn = ac.createGain();
     const dl = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter(), wet = ac.createGain();
     dl.delayTime.value = EIGHTH * 3; fb.gain.value = .32; lp.type = 'lowpass'; lp.frequency.value = 1600; wet.gain.value = .45;
     echoIn.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(wet); wet.connect(master);
     musicBus = ac.createGain(); musicBus.gain.value = 0; musicBus.connect(master); musicBus.connect(echoIn);
-    sfxBus = ac.createGain(); sfxBus.gain.value = sfxOn ? 1 : 0; sfxBus.connect(master);
+    sfxBus = ac.createGain(); sfxBus.gain.value = sfxOn ? 1.3 : 0; sfxBus.connect(master);
     padLP = ac.createBiquadFilter(); padLP.type = 'lowpass'; padLP.frequency.value = 900; padLP.connect(musicBus);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -74,7 +77,7 @@
   }
   function applyMusic() {
     if (!ac) return;
-    const want = musicOn && playing ? (ducked ? .18 : .55) : 0;
+    const want = musicOn && playing ? (ducked ? .25 : .8) : 0;
     musicBus.gain.setTargetAtTime(want, ac.currentTime, .4);
     if (want && !timer) { nextT = ac.currentTime + .1; timer = setInterval(schedule, 60) }
     if (!want && timer) setTimeout(() => { if (!(musicOn && playing)) { clearInterval(timer); timer = null } }, 1500);
@@ -100,13 +103,38 @@
     lose: t => [392, 330, 262, 196].forEach((f, i) => tone(f, t + i * .18, .45, 'triangle', .1, sfxBus)),
   };
 
+  function silentUrl() { // half a second of silence as a WAV file
+    const sr = 8000, n = 4000, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)) };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  }
+  function unlock() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
+    init();
+    if (ac && ac.state !== 'running') ac.resume?.().catch(() => {});
+    // a playing <audio> element puts iOS in media mode, so sound is heard even with the ringer switch on silent
+    if (!silentEl) {
+      try {
+        silentEl = new Audio(silentUrl()); silentEl.loop = true; silentEl.setAttribute('playsinline', '');
+        const p = silentEl.play(); if (p) p.catch(() => { silentEl = null });
+      } catch (e) { silentEl = null }
+    }
+  }
+  for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(ev, unlock, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ac) ac.resume?.().catch(() => {}) });
+
   window.Snd = {
-    init,
+    init: unlock, unlock,
+    running() { return !!ac && ac.state === 'running' },
+    level() { if (!meter) return 0; const a = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(a); let m = 0; for (const x of a) m = Math.max(m, Math.abs(x)); return m },
     sfx(name) { if (!ac || !sfxOn || !FX[name]) return; try { FX[name](ac.currentTime + .01) } catch (e) {} },
     play(on) { playing = on; applyMusic() },
     duck(on) { ducked = on; applyMusic() },
     setMusic(on) { musicOn = on; save(); applyMusic() },
-    setSfx(on) { sfxOn = on; save(); if (sfxBus) sfxBus.gain.value = on ? 1 : 0 },
+    setSfx(on) { sfxOn = on; save(); if (sfxBus) sfxBus.gain.value = on ? 1.3 : 0 },
     get music() { return musicOn }, get effects() { return sfxOn },
   };
 })();

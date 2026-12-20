@@ -115,7 +115,7 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
     <button id="goKbd" class="alt">키보드·터치로 해보기</button>
   </div>
   <p id="msg" class="small" style="margin-top:12px"></p>
-  <p class="small" style="opacity:.5;margin:0">버전 6</p>
+  <p class="small" style="opacity:.5;margin:0">버전 7</p>
   <p class="small">카메라 영상은 이 기기 안에서만 처리되고 어디에도 보내지 않아요. 화면에서 40~60cm 떨어져, 얼굴이 밝게 보이도록 해 주세요.</p>
   <p class="small"><a href="canyon.html" style="color:var(--sand)">새 모드: 거북이 산호 협곡 →</a></p>
 </div></section>
@@ -153,7 +153,8 @@ const DIRS=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
 const ZF=14;
 
 /* ---------- canvas ---------- */
-const cvs=$('c'),ctx=cvs.getContext('2d');
+const cvs=$('c');let ctx=cvs.getContext('2d');
+const tcv=document.createElement('canvas'),tctx=tcv.getContext('2d');
 let W=0,H=0,cx=0,cy=0,Sx=0,Sy=0;
 function resize(){
   const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;
@@ -352,6 +353,7 @@ function startGame(){
   Object.assign(S,{mode:'play',time:S.dur,score:0,lives:3,passed:0,pearls:0,hits:0,waves:[],spawnT:1.6,bag:[],outerNext:true,
     prevOpen:[0,0],tdir:[0,0],moves:Array(9).fill(0),inv:0,shake:0,flash:0,fx:[]});
   T.x=T.y=0;show(null);$('hud').classList.add('on');hud();sfx('start');window.Snd?.play(true);window.Snd?.duck(false);
+  setTimeout(()=>{if(window.Snd&&(Snd.music||Snd.effects)&&!Snd.running())window.__toast?.('소리가 안 나면 일시정지를 눌렀다가 계속하기를 눌러 주세요.',5000)},1200);
   S.fx.push({x:cx,y:cy-Sy*.9,t:0,txt:'출발!',big:1});
 }
 function resolve(w){
@@ -484,7 +486,13 @@ function render(dt,now){
   const tx=cx+T.x*Sx,ty=cy+T.y*Sy+bob;
   drawBubbles(dt,tx,ty,s);
   const blinkA=S.inv>0&&playing?(Math.sin(t*30)>0?.35:1):1;
-  drawTurtle(tx,ty,s,t,(S.tdir[0]-T.x)*.45,blinkA);
+  { // draw the turtle on its own layer, then lay it down see-through so the reefs coming from the middle stay visible
+    const d=Math.min(2,devicePixelRatio||1),sz=Math.ceil(s*1.8);
+    if(tcv.width!==sz*d){tcv.width=tcv.height=sz*d}
+    tctx.setTransform(d,0,0,d,0,0);tctx.clearRect(0,0,sz,sz);
+    const m=ctx;ctx=tctx;drawTurtle(sz/2,sz/2,s,t,(S.tdir[0]-T.x)*.45,1);ctx=m;
+    ctx.globalAlpha=blinkA*(S.mode==='play'?.45:1);ctx.drawImage(tcv,tx-sz/2,ty-sz/2,sz,sz);ctx.globalAlpha=1;
+  }
   for(const w of near)drawWave(w,t);
   for(const f of S.fx){f.t+=dt;const a=Math.max(0,1-f.t/1.1);ctx.globalAlpha=a;ctx.fillStyle='#ffd98a';
     ctx.font=`${f.big?52:30}px Jua, sans-serif`;ctx.textAlign='center';ctx.fillText(f.txt,f.x,f.y-f.t*40)}
@@ -515,7 +523,7 @@ function readOpts(){S.dur=+document.querySelector('input[name=dur]:checked').val
 $('sens').addEventListener('input',readOpts);readOpts();
 $('goCam').addEventListener('click',async()=>{
   initAudio();readOpts();const b=$('goCam');b.disabled=true;
-  try{await initCam();S.input='cam';$('cam').classList.add('on');startCalib()}
+  try{await initCam();window.Snd?.unlock();S.input='cam';$('cam').classList.add('on');startCalib()}
   catch(e){$('msg').textContent=(e&&e.name==='NotAllowedError')?'카메라 권한이 거부됐어요. 브라우저 주소창에서 카메라를 허용해 주세요.':'카메라를 시작하지 못했어요: '+(e?.message||e)}
   finally{b.disabled=false}
 });
