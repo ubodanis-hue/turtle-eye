@@ -65,6 +65,21 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
 .good b{display:block;font:400 18px 'Jua',sans-serif;color:#7fe3ff;margin-bottom:4px}
 .good ul{margin:0;padding-left:18px}.good li{margin:2px 0}
 </style>
+<script src="sound.js"></script>
+<script>
+(function(){
+  function show(m){
+    var e=document.getElementById('err');
+    if(!e){e=document.createElement('div');e.id='err';
+      e.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:99;background:#5c1020;color:#fff;border-radius:14px;padding:12px 14px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.4)';
+      document.body.appendChild(e);e.addEventListener('click',function(){e.remove()})}
+    e.textContent='오류가 났어요: '+m+'  (이 화면을 캡처해서 보내 주세요. 누르면 닫혀요)';
+  }
+  window.__showErr=show;
+  addEventListener('error',function(ev){show((ev.message||'알 수 없는 오류')+(ev.filename?' ['+ev.filename.split('/').pop()+':'+ev.lineno+']':''))});
+  addEventListener('unhandledrejection',function(ev){var r=ev.reason;show(String(r&&r.message||r))});
+})();
+</script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -91,6 +106,10 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
   <div class="opt"><b>눈 감도 <span id="sensV" class="small">보통</span></b>
     <input type="range" id="sens" min="1" max="5" step="1" value="3" aria-label="눈 감도">
   </div>
+  <div class="opt"><b>소리</b><div class="seg">
+    <label><input type="checkbox" class="mus" id="musA"><span>배경음악</span></label>
+    <label><input type="checkbox" class="efx" id="efxA"><span>효과음</span></label>
+  </div></div>
   <div class="row">
     <button id="goCam">카메라로 시작</button>
     <button id="goKbd" class="alt">키보드·터치로 해보기</button>
@@ -108,6 +127,10 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
 
 <section id="pause" class="panel"><div class="card">
   <h2>일시정지</h2><p id="pauseWhy" class="small">잠시 눈을 감고 쉬어도 좋아요.</p>
+    <div class="opt"><b>소리</b><div class="seg">
+    <label><input type="checkbox" class="mus" id="musB"><span>배경음악</span></label>
+    <label><input type="checkbox" class="efx" id="efxB"><span>효과음</span></label>
+  </div></div>
   <div class="row"><button id="resume">계속하기</button><button id="recal" class="alt">다시 보정</button><button id="home" class="alt">처음으로</button></div>
 </div></section>
 
@@ -182,15 +205,11 @@ const ROCKS=Array.from({length:8},(_,i)=>makeRock(i+1));
 const parts=Array.from({length:140},()=>({x:(R()-.5)*7,y:(R()-.5)*7,z:.4+R()*ZF}));
 
 /* ---------- audio ---------- */
-let ac=null;
-function beep(f,d,type='sine',vol=.07,f2){if(!ac)return;try{const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
-  o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
-  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
-function initAudio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume?.()}catch(e){}}
+const sfx=n=>window.Snd?.sfx(n),initAudio=()=>window.Snd?.init();
 
 /* ---------- eye tracking ---------- */
 const video=$('v');
-let lm=null,lastVT=-1,face=false,lastFace=0,faceSince=0,blink=0,sm=null;
+let mkLm=null,detErr=0,cpuTried=false,lm=null,lastVT=-1,face=false,lastFace=0,faceSince=0,blink=0,sm=null;
 let CAL=null,gz={nx:0,ny:0,dir:[0,0],cand:[0,0],candT:0};
 async function initCam(){
   const msg=$('msg');
@@ -203,7 +222,8 @@ async function initCam(){
     const {FaceLandmarker,FilesetResolver}=await import(CDN+'/vision_bundle.mjs');
     const fs=await FilesetResolver.forVisionTasks(CDN+'/wasm');
     const o=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true});
-    try{lm=await FaceLandmarker.createFromOptions(fs,o('GPU'))}catch(e){lm=await FaceLandmarker.createFromOptions(fs,o('CPU'))}
+    mkLm=d=>FaceLandmarker.createFromOptions(fs,o(d));
+    try{lm=await mkLm('GPU')}catch(e){cpuTried=true;lm=await mkLm('CPU')}
   }
   msg.textContent='';
 }
@@ -211,7 +231,10 @@ function ratio(p,a,b,k){const d=b[k]-a[k];return Math.abs(d)<1e-6?.5:(p[k]-a[k])
 function sense(now){
   if(!lm||video.readyState<2||video.currentTime===lastVT)return;
   lastVT=video.currentTime;
-  let r;try{r=lm.detectForVideo(video,now)}catch(e){return}
+  let r;try{r=lm.detectForVideo(video,now);detErr=0}catch(e){
+    if(++detErr===20){if(!cpuTried&&mkLm){cpuTried=true;const old=lm;lm=null;mkLm('CPU').then(x=>{lm=x;detErr=0;try{old.close()}catch(_){}}).catch(er=>window.__showErr?.('눈 추적을 시작하지 못했어요: '+(er?.message||er)))}
+      else window.__showErr?.('눈 추적 오류: '+(e?.message||e))}
+    return}
   if(!r.faceLandmarks?.length){face=false;faceSince=0;return}
   if(!face)faceSince=now;
   face=true;lastFace=now;
@@ -256,7 +279,7 @@ function showCellUI(d){[...cg.children].forEach((b,i)=>b.classList.toggle('on',i
 const CSTEP=[['c',.5,.5,'가운데 점을 보세요'],['l',.06,.5,'왼쪽 점을 보세요'],['r',.94,.5,'오른쪽 점을 보세요'],['u',.5,.07,'위쪽 점을 보세요'],['d',.5,.93,'아래쪽 점을 보세요']];
 let cal=null;
 function startCalib(){
-  CAL=null;S.mode='calib';show('calib');$('calRun').style.display='';$('calDone').style.display='none';$('dot').style.display='';
+  window.Snd?.play(false);CAL=null;S.mode='calib';show('calib');$('calRun').style.display='';$('calDone').style.display='none';$('dot').style.display='';
   cal={i:0,t0:performance.now(),buf:[],bl:[],data:{}};placeDot();
 }
 function placeDot(){const s=CSTEP[cal.i];const d=$('dot');d.style.left=s[1]*W+'px';d.style.top=s[2]*H+'px';$('calT').textContent=s[3];
@@ -273,7 +296,7 @@ function updCalib(now){
   if(e>800){cal.buf.push(sm.slice());cal.bl.push(blink)}
   if(e>1900){
     const s=stat(cal.buf);s.blink=cal.bl.reduce((a,b)=>a+b,0)/cal.bl.length;cal.data[st[0]]=s;
-    beep(520+cal.i*90,.1);cal.i++;cal.t0=now;cal.buf=[];cal.bl=[];
+    sfx('calib');cal.i++;cal.t0=now;cal.buf=[];cal.bl=[];
     if(cal.i>=CSTEP.length)finishCalib();else placeDot();
   }
 }
@@ -287,7 +310,7 @@ function finishCalib(){
   else afterCalib();
 }
 let resumeAfterCal=false;
-function afterCalib(){if(resumeAfterCal){resumeAfterCal=false;show(null);$('hud').classList.add('on');S.mode='play'}else startGame()}
+function afterCalib(){if(resumeAfterCal){resumeAfterCal=false;show(null);$('hud').classList.add('on');S.mode='play';window.Snd?.play(true);window.Snd?.duck(false)}else startGame()}
 
 /* ---------- input ---------- */
 const keys=new Set();
@@ -327,19 +350,19 @@ function spawn(){
 function startGame(){
   Object.assign(S,{mode:'play',time:S.dur,score:0,lives:3,passed:0,pearls:0,hits:0,waves:[],spawnT:1.6,bag:[],outerNext:true,
     prevOpen:[0,0],tdir:[0,0],moves:Array(9).fill(0),inv:0,shake:0,flash:0,fx:[]});
-  T.x=T.y=0;show(null);$('hud').classList.add('on');hud();
+  T.x=T.y=0;show(null);$('hud').classList.add('on');hud();sfx('start');window.Snd?.play(true);window.Snd?.duck(false);
   S.fx.push({x:cx,y:cy-Sy*.9,t:0,txt:'출발!',big:1});
 }
 function resolve(w){
   const tx=Math.round(T.x),ty=Math.round(T.y);
   if(w.rocks.some(r=>r.x===tx&&r.y===ty)){
-    if(S.inv<=0){S.lives--;S.hits++;S.inv=1.3;S.shake=14;S.flash=1;beep(180,.35,'square',.06,70);
+    if(S.inv<=0){S.lives--;S.hits++;S.inv=1.3;S.shake=14;S.flash=1;sfx('hit');
       if(S.lives<=0){end(false);return}}
   }else{
     S.passed++;S.score+=10;
-    if(w.pearl.x===tx&&w.pearl.y===ty){w.pearl.got=true;S.pearls++;S.score+=20;beep(880,.12);setTimeout(()=>beep(1320,.16),90);
+    if(w.pearl.x===tx&&w.pearl.y===ty){w.pearl.got=true;S.pearls++;S.score+=20;sfx('pearl');
       S.fx.push({x:cx+tx*Sx,y:cy+ty*Sy-Sy*.35,t:0,txt:'+30'})}
-    else S.fx.push({x:cx+tx*Sx,y:cy+ty*Sy-Sy*.35,t:0,txt:'+10'});
+    else{S.fx.push({x:cx+tx*Sx,y:cy+ty*Sy-Sy*.35,t:0,txt:'+10'});sfx('clear')}
   }
   hud();
 }
@@ -347,7 +370,7 @@ function update(dt,now){
   S.time-=dt;if(S.time<=0){S.time=0;end(true);return}
   if(S.input==='cam'&&now-lastFace>1500){pause('얼굴이 보이지 않아요. 화면을 정면으로 봐 주세요. 얼굴이 보이면 자동으로 이어져요.','face');return}
   const d=control();
-  if(d[0]!==S.tdir[0]||d[1]!==S.tdir[1]){S.tdir=d;if(d[0]||d[1]){S.moves[(d[1]+1)*3+d[0]+1]++;beep(420,.05,'sine',.03)}}
+  if(d[0]!==S.tdir[0]||d[1]!==S.tdir[1]){S.tdir=d;if(d[0]||d[1]){S.moves[(d[1]+1)*3+d[0]+1]++;sfx('move')}}
   const k=Math.min(1,dt*8);T.x+=(d[0]-T.x)*k;T.y+=(d[1]-T.y)*k;
   S.spawnT-=dt;if(S.spawnT<=0){spawn();S.spawnT=gap()}
   const v=speed();
@@ -357,15 +380,15 @@ function update(dt,now){
   $('barI').style.width=(S.time/S.dur*100)+'%';
 }
 function hud(){$('hearts').textContent='♥'.repeat(Math.max(0,S.lives))+'♡'.repeat(Math.max(0,3-S.lives));$('score').textContent=S.score}
-function pause(why,reason=''){S.mode='pause';S.pauseWhy=reason;$('pauseWhy').textContent=why;$('recal').style.display=S.input==='cam'?'':'none';show('pause')}
-function resume(){show(null);S.mode='play'}
+function pause(why,reason=''){S.mode='pause';window.Snd?.duck(true);S.pauseWhy=reason;$('pauseWhy').textContent=why;$('recal').style.display=S.input==='cam'?'':'none';show('pause')}
+function resume(){show(null);S.mode='play';window.Snd?.duck(false)}
 function end(done){
   S.mode='over';$('hud').classList.remove('on');
   $('ovT').textContent=done?'운동 완료!':'거북이가 지쳤어요';
   $('rS').textContent=S.score;$('rW').textContent=S.passed;$('rP').textContent=S.pearls;
   const mx=Math.max(1,...S.moves);
   $('mg').innerHTML=S.moves.map((n,i)=>i===4?'<i style="--a:.2">가운데</i>':`<i style="--a:${(.08+.6*n/mx).toFixed(2)}">${n}</i>`).join('');
-  show('over');beep(done?660:220,.4,'triangle',.06,done?990:110);
+  show('over');window.Snd?.play(false);sfx(done?'win':'lose');
 }
 function show(id){for(const p of document.querySelectorAll('.panel'))p.classList.toggle('on',p.id===id)}
 
@@ -498,9 +521,13 @@ $('calGo').addEventListener('click',afterCalib);
 $('pz').addEventListener('click',()=>S.mode==='play'&&pause('잠시 눈을 감고 쉬어도 좋아요.'));
 $('resume').addEventListener('click',resume);
 $('recal').addEventListener('click',()=>{resumeAfterCal=true;$('hud').classList.remove('on');startCalib()});
-const home=()=>{S.mode='menu';S.waves=[];T.x=T.y=0;S.tdir=[0,0];$('hud').classList.remove('on');show('start')};
+const home=()=>{window.Snd?.play(false);S.mode='menu';S.waves=[];T.x=T.y=0;S.tdir=[0,0];$('hud').classList.remove('on');show('start')};
 $('home').addEventListener('click',home);$('home2').addEventListener('click',home);
 $('again').addEventListener('click',()=>{readOpts();startGame()});
+const syncSnd=()=>{document.querySelectorAll('.mus').forEach(e=>e.checked=!!window.Snd?.music);document.querySelectorAll('.efx').forEach(e=>e.checked=!!window.Snd?.effects)};
+document.querySelectorAll('.mus').forEach(e=>e.addEventListener('change',()=>{initAudio();window.Snd?.setMusic(e.checked);syncSnd()}));
+document.querySelectorAll('.efx').forEach(e=>e.addEventListener('change',()=>{initAudio();window.Snd?.setSfx(e.checked);syncSnd();sfx('tick')}));
+syncSnd();
 }
 </script>
 </body>
