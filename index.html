@@ -61,9 +61,6 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
 .mg i{font-style:normal;aspect-ratio:1.6;display:grid;place-items:center;border-radius:10px;font:400 18px 'Jua',sans-serif;background:rgba(255,217,138,var(--a,.08))}
 #msg{color:var(--sand)}
 @media (prefers-reduced-motion:reduce){#dot{transition:none}}
-.good{background:rgba(127,227,255,.1);border:1px solid rgba(127,227,255,.3);border-radius:14px;padding:12px 14px;margin:12px 0 4px;font-size:14px}
-.good b{display:block;font:400 18px 'Jua',sans-serif;color:#7fe3ff;margin-bottom:4px}
-.good ul{margin:0;padding-left:18px}.good li{margin:2px 0}
 </style>
 <script src="sound.js"></script>
 <script>
@@ -76,6 +73,9 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
     e.textContent='오류가 났어요: '+m+'  (이 화면을 캡처해서 보내 주세요. 누르면 닫혀요)';
   }
   window.__showErr=show;
+  window.__toast=function(m,ms){var t=document.getElementById('toast');
+    if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 100px);transform:translateX(-50%);z-index:98;background:rgba(5,28,44,.9);color:#ffd98a;border-radius:14px;padding:10px 16px;font:15px/1.45 system-ui,sans-serif;width:max-content;max-width:calc(100% - 32px);text-align:center;pointer-events:none';document.body.appendChild(t)}
+    t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none'},ms||4000)};
   addEventListener('error',function(ev){show((ev.message||'알 수 없는 오류')+(ev.filename?' ['+ev.filename.split('/').pop()+':'+ev.lineno+']':''))});
   addEventListener('unhandledrejection',function(ev){var r=ev.reason;show(String(r&&r.message||r))});
 })();
@@ -91,7 +91,7 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
 <section id="start" class="panel on"><div class="card">
   <h1>거북이 눈운동</h1>
   <p>머리는 그대로 두고 <b>눈만</b> 움직여서 바다거북이 암초를 피하게 도와주세요. 진주가 있는 쪽이 길이에요.</p>
-  <div class="good"><b>눈 건강에 좋은 이유</b><ul><li>위·아래·좌·우·대각선 8방향을 골고루, 같은 횟수에 가깝게 보도록 장애물이 나와요.</li><li>화면을 오래 보면 눈이 한곳에 고정되기 쉬워요. 눈을 여러 방향으로 움직이면 눈 주변 근육의 긴장을 푸는 데 도움이 돼요.</li><li>화면에 집중하면 깜빡임이 평소보다 줄어 눈이 건조해져요. 게임 중간중간 쉬면서 깜빡이면 눈물막이 다시 고르게 퍼져요.</li></ul><p class="small" style="margin:6px 0 0">시력을 좋게 하는 치료는 아니에요. 눈이 아프거나 어지러우면 바로 쉬고, 눈 질환이 있으면 안과 의사와 먼저 상담하세요.</p></div>
+  <p style="color:#7fe3ff;font-weight:700">눈 운동에 도움이 되는 게임이에요.</p>
   <div class="how">
     <div class="mini"><i></i><i></i><i class="on"></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
     <span class="small">위·아래·왼쪽·오른쪽, 대각선 4방향, 가운데까지 9칸으로 움직여요.</span>
@@ -115,6 +115,7 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
     <button id="goKbd" class="alt">키보드·터치로 해보기</button>
   </div>
   <p id="msg" class="small" style="margin-top:12px"></p>
+  <p class="small" style="opacity:.5;margin:0">버전 6</p>
   <p class="small">카메라 영상은 이 기기 안에서만 처리되고 어디에도 보내지 않아요. 화면에서 40~60cm 떨어져, 얼굴이 밝게 보이도록 해 주세요.</p>
   <p class="small"><a href="canyon.html" style="color:var(--sand)">새 모드: 거북이 산호 협곡 →</a></p>
 </div></section>
@@ -300,17 +301,17 @@ function updCalib(now){
     if(cal.i>=CSTEP.length)finishCalib();else placeDot();
   }
 }
-function finishCalib(){
+function finishCalib(){try{
   const D=cal.data;
   CAL={x:axis(D.c,D.l,D.r,[0,2]),y:axis(D.c,D.u,D.d,[1,3]),
     blinkTh:Math.min(.92,Math.max(.5,Math.max(...Object.values(D).map(s=>s.blink))+.22))};
   sm=null;gz.dir=[0,0];
   const q=a=>Math.max(...a.map(x=>x.snr));
-  if(q(CAL.x)<2||q(CAL.y)<2){$('calRun').style.display='none';$('calDone').style.display='block';$('dot').style.display='none';$('calib').classList.add('mid');S.mode='calibDone'}
-  else afterCalib();
-}
+  if(q(CAL.x)<2||q(CAL.y)<2)window.__toast?.('눈 인식이 조금 약해요. 잘 안 되면 일시정지 → 다시 보정을 눌러 주세요.',5000);
+  afterCalib();
+}catch(e){window.__showErr?.((e?.message||e)+' [보정]');startGame()}}
 let resumeAfterCal=false;
-function afterCalib(){if(resumeAfterCal){resumeAfterCal=false;show(null);$('hud').classList.add('on');S.mode='play';window.Snd?.play(true);window.Snd?.duck(false)}else startGame()}
+function afterCalib(){$('calib').classList.remove('mid');if(resumeAfterCal){resumeAfterCal=false;show(null);$('hud').classList.add('on');S.mode='play';window.Snd?.play(true);window.Snd?.duck(false)}else startGame()}
 
 /* ---------- input ---------- */
 const keys=new Set();
@@ -494,14 +495,17 @@ function render(dt,now){
 
 /* ---------- loop ---------- */
 let last=performance.now();
+let loopErr=false;
 function loop(now){
+  requestAnimationFrame(loop);
+  try{
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(S.input==='cam'){sense(now);updGaze(now);showCellUI(control());$('nf').style.display=face?'none':'block'}
   if(S.mode==='calib')updCalib(now);
   if(S.mode==='play')update(dt,now);
   if(S.mode==='pause'&&S.pauseWhy==='face'&&face&&now-faceSince>900)resume();
   render(dt,now);
-  requestAnimationFrame(loop);
+  }catch(e){if(!loopErr){loopErr=true;window.__showErr?.((e?.message||e)+' [loop]')}}
 }
 requestAnimationFrame(loop);
 
