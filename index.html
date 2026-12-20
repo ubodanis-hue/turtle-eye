@@ -61,8 +61,28 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
 .mg i{font-style:normal;aspect-ratio:1.6;display:grid;place-items:center;border-radius:10px;font:400 18px 'Jua',sans-serif;background:rgba(255,217,138,var(--a,.08))}
 #msg{color:var(--sand)}
 @media (prefers-reduced-motion:reduce){#dot{transition:none}}
+input[type=text]{-webkit-user-select:text;user-select:text;font:16px 'Gowun Dodum',system-ui,sans-serif;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:var(--ink);flex:1}
+input[type=text]:focus-visible{outline:3px solid var(--sand);outline-offset:1px}
+.played{font:400 26px/1.2 'Jua',sans-serif;text-align:center;margin:0 0 4px}
+.played strong{color:var(--sand);font-size:40px;font-weight:400}
+.save{background:rgba(255,217,138,.1);border:1px solid rgba(255,217,138,.35);border-radius:14px;padding:12px;margin:12px 0}
+.save p{margin:0 0 8px;font-size:15px}
+.nmrow{display:flex;gap:8px;flex-wrap:wrap}
+.saved{font:400 20px 'Jua',sans-serif;color:var(--sand);text-align:center;margin:10px 0 4px}
+.rkh{display:block;font:400 18px 'Jua',sans-serif;margin:10px 0 6px}
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.rank li{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto auto;gap:4px 10px;align-items:baseline;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.06)}
+.rank li.me{background:var(--sand);color:#3a2600}
+.rank li.empty,.rank li.gap{display:block;text-align:center;opacity:.75}
+.rank .rk{font:400 17px 'Jua',sans-serif}
+.rank .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.rank .tm{font:400 18px 'Jua',sans-serif}
+.rank .sc{font-size:14px;opacity:.85;text-align:end}
+.rank .dt{grid-column:2/-1;font-size:13px;opacity:.7;margin-top:-4px}
+#clock{min-width:3.2em}
 </style>
 <script src="sound.js"></script>
+<script src="rank.js"></script>
 <script>
 (function(){
   function show(m){
@@ -84,7 +104,7 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
 <body>
 <canvas id="c"></canvas>
 
-<div id="hud"><span id="hearts">♥♥♥</span><span id="score">0</span><div id="bar"><i id="barI"></i></div><button id="pz" class="alt">일시정지</button></div>
+<div id="hud"><span id="hearts">♥♥♥</span><span id="score">0</span><span id="clock">0:00</span><div id="bar"><i id="barI"></i></div><button id="pz" class="alt">일시정지</button></div>
 
 <div id="cam"><video id="v" playsinline muted autoplay></video><div id="cg"></div><div id="gd"></div><div id="nf">얼굴을 찾는 중</div></div>
 
@@ -96,10 +116,11 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
     <div class="mini"><i></i><i></i><i class="on"></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
     <span class="small">위·아래·왼쪽·오른쪽, 대각선 4방향, 가운데까지 9칸으로 움직여요.</span>
   </div>
-  <div class="opt"><b>운동 시간</b>
+  <div class="opt"><b>운동 시간 <span class="small">(끝까지: 하트를 다 잃을 때까지, 순위는 버틴 시간으로)</span></b>
     <div class="seg">
+      <label><input type="radio" name="dur" value="0" checked><span>끝까지</span></label>
       <label><input type="radio" name="dur" id="d60" value="60"><span>1분</span></label>
-      <label><input type="radio" name="dur" id="d120" value="120" checked><span>2분</span></label>
+      <label><input type="radio" name="dur" id="d120" value="120"><span>2분</span></label>
       <label><input type="radio" name="dur" id="d180" value="180"><span>3분</span></label>
     </div>
   </div>
@@ -113,11 +134,18 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
   <div class="row">
     <button id="goCam">카메라로 시작</button>
     <button id="goKbd" class="alt">키보드·터치로 해보기</button>
+    <button id="goRank" class="alt">순위 보기</button>
   </div>
   <p id="msg" class="small" style="margin-top:12px"></p>
-  <p class="small" style="opacity:.5;margin:0">버전 7</p>
+  <p class="small" style="opacity:.5;margin:0">버전 8</p>
   <p class="small">카메라 영상은 이 기기 안에서만 처리되고 어디에도 보내지 않아요. 화면에서 40~60cm 떨어져, 얼굴이 밝게 보이도록 해 주세요.</p>
   <p class="small"><a href="canyon.html" style="color:var(--sand)">새 모드: 거북이 산호 협곡 →</a></p>
+</div></section>
+
+<section id="rankP" class="panel"><div class="card">
+  <h2>순위</h2><p class="small">이 기기에 저장된 기록이에요. 오래 버틴 순서, 같으면 점수 순이에요.</p>
+  <ol id="rankAll" class="rank"></ol>
+  <div class="row"><button id="rkBack">돌아가기</button><button id="rkClear" class="alt">기록 지우기</button></div>
 </div></section>
 
 <section id="calib" class="panel"><div id="dot"></div><div class="card">
@@ -137,9 +165,17 @@ input[type=range]{width:100%;accent-color:var(--coral);height:32px}
 
 <section id="over" class="panel"><div class="card">
   <h2 id="ovT">운동 완료!</h2>
+  <p class="played">버틴 시간 <strong id="rT">0:00</strong></p>
   <div class="res"><div><strong id="rS">0</strong>점수</div><div><strong id="rW">0</strong>통과한 암초</div><div><strong id="rP">0</strong>진주</div></div>
   <p class="small" style="text-align:center">방향별로 눈을 움직인 횟수</p>
   <div class="mg" id="mg"></div>
+  <div id="saveBox" class="save">
+    <p id="rankPre"></p>
+    <form id="saveF" class="nmrow"><input type="text" id="nm" maxlength="12" placeholder="이름" autocomplete="off" enterkeyhint="done" aria-label="이름"><button type="submit">기록 남기기</button></form>
+  </div>
+  <p id="savedMsg" class="saved"></p>
+  <b class="rkh">순위 (오래 버틴 순)</b>
+  <ol id="rankList" class="rank"></ol>
   <p class="small" style="text-align:center;margin-top:10px">수고했어요. 눈을 감고 20초 동안 쉬어 주세요.</p>
   <div class="row" style="justify-content:center"><button id="again">한 번 더</button><button id="home2" class="alt">처음으로</button></div>
 </div></section>
@@ -318,7 +354,7 @@ function afterCalib(){$('calib').classList.remove('mid');if(resumeAfterCal){resu
 const keys=new Set();
 const KM={ArrowLeft:[-1,0],KeyA:[-1,0],ArrowRight:[1,0],KeyD:[1,0],ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1],
   KeyQ:[-1,-1],KeyE:[1,-1],KeyZ:[-1,1],KeyC:[1,1]};
-addEventListener('keydown',e=>{if(KM[e.code]){keys.add(e.code);e.preventDefault()}
+addEventListener('keydown',e=>{if(e.target?.tagName==='INPUT')return;if(KM[e.code]){keys.add(e.code);e.preventDefault()}
   if((e.code==='Escape'||e.code==='KeyP')&&S.mode==='play')pause('잠시 눈을 감고 쉬어도 좋아요.');});
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',()=>{keys.clear();if(S.mode==='play')pause('잠시 눈을 감고 쉬어도 좋아요.')});
@@ -350,9 +386,9 @@ function spawn(){
   S.waves.push({z:ZF,rocks:rocks.map(c=>({x:c[0],y:c[1],v:R()*ROCKS.length|0,flip:R()<.5})),pearl:{x:open[0],y:open[1],got:false}});
 }
 function startGame(){
-  Object.assign(S,{mode:'play',time:S.dur,score:0,lives:3,passed:0,pearls:0,hits:0,waves:[],spawnT:1.6,bag:[],outerNext:true,
+  Object.assign(S,{mode:'play',time:S.dur||Infinity,lastSec:-1,played:0,score:0,lives:3,passed:0,pearls:0,hits:0,waves:[],spawnT:1.6,bag:[],outerNext:true,
     prevOpen:[0,0],tdir:[0,0],moves:Array(9).fill(0),inv:0,shake:0,flash:0,fx:[]});
-  T.x=T.y=0;show(null);$('hud').classList.add('on');hud();sfx('start');window.Snd?.play(true);window.Snd?.duck(false);
+  T.x=T.y=0;show(null);$('hud').classList.add('on');hud();$('bar').style.visibility=S.dur?'visible':'hidden';$('clock').textContent='0:00';sfx('start');window.Snd?.play(true);window.Snd?.duck(false);
   setTimeout(()=>{if(window.Snd&&(Snd.music||Snd.effects)&&!Snd.running())window.__toast?.('소리가 안 나면 일시정지를 눌렀다가 계속하기를 눌러 주세요.',5000)},1200);
   S.fx.push({x:cx,y:cy-Sy*.9,t:0,txt:'출발!',big:1});
 }
@@ -370,7 +406,7 @@ function resolve(w){
   hud();
 }
 function update(dt,now){
-  S.time-=dt;if(S.time<=0){S.time=0;end(true);return}
+  S.time-=dt;S.played+=dt;if(S.time<=0){S.time=0;end(true);return}
   if(S.input==='cam'&&now-lastFace>1500){pause('얼굴이 보이지 않아요. 화면을 정면으로 봐 주세요. 얼굴이 보이면 자동으로 이어져요.','face');return}
   const d=control();
   if(d[0]!==S.tdir[0]||d[1]!==S.tdir[1]){S.tdir=d;if(d[0]||d[1]){S.moves[(d[1]+1)*3+d[0]+1]++;sfx('move')}}
@@ -380,7 +416,8 @@ function update(dt,now){
   for(const w of S.waves){const pz=w.z;w.z-=v*dt;if(pz>1&&w.z<=1){resolve(w);if(S.mode!=='play')return}}
   S.waves=S.waves.filter(w=>w.z>.32);
   S.inv-=dt;
-  $('barI').style.width=(S.time/S.dur*100)+'%';
+  if(S.dur)$('barI').style.width=(S.time/S.dur*100)+'%';
+  {const sec=Math.floor(S.played);if(sec!==S.lastSec){S.lastSec=sec;$('clock').textContent=Rank.fmt(sec)}}
 }
 function hud(){$('hearts').textContent='♥'.repeat(Math.max(0,S.lives))+'♡'.repeat(Math.max(0,3-S.lives));$('score').textContent=S.score}
 function pause(why,reason=''){S.mode='pause';window.Snd?.duck(true);S.pauseWhy=reason;$('pauseWhy').textContent=why;$('recal').style.display=S.input==='cam'?'':'none';show('pause')}
@@ -391,7 +428,7 @@ function end(done){
   $('rS').textContent=S.score;$('rW').textContent=S.passed;$('rP').textContent=S.pearls;
   const mx=Math.max(1,...S.moves);
   $('mg').innerHTML=S.moves.map((n,i)=>i===4?'<i style="--a:.2">가운데</i>':`<i style="--a:${(.08+.6*n/mx).toFixed(2)}">${n}</i>`).join('');
-  show('over');window.Snd?.play(false);sfx(done?'win':'lose');
+  showRecord(S.played);show('over');window.Snd?.play(false);sfx(done?'win':'lose');
 }
 function show(id){for(const p of document.querySelectorAll('.panel'))p.classList.toggle('on',p.id===id)}
 
@@ -536,6 +573,30 @@ $('recal').addEventListener('click',()=>{resumeAfterCal=true;$('hud').classList.
 const home=()=>{window.Snd?.play(false);S.mode='menu';S.waves=[];T.x=T.y=0;S.tdir=[0,0];$('hud').classList.remove('on');show('start')};
 $('home').addEventListener('click',home);$('home2').addEventListener('click',home);
 $('again').addEventListener('click',()=>{readOpts();startGame()});
+// ---------- records & ranking ----------
+const RK='turtleRank_reef';
+let lastRun=null;
+function showRecord(played){
+  const t=Math.floor(played);lastRun={t,s:S.score,d:Rank.today(),m:S.dur};
+  $('rT').textContent=Rank.fmt(t);
+  $('rankPre').textContent='지금 기록이면 '+Rank.place(RK,t,S.score)+'위예요. 이름을 적고 기록을 남겨 보세요.';
+  $('saveBox').style.display='block';$('savedMsg').textContent='';$('nm').value=Rank.name.get();
+  Rank.render($('rankList'),Rank.load(RK),null);
+}
+$('saveF').addEventListener('submit',e=>{
+  e.preventDefault();if(!lastRun)return;
+  const n=$('nm').value.trim().slice(0,12)||'이름 없음';
+  const r=Rank.add(RK,{...lastRun,n});lastRun=null;Rank.name.set(n);$('nm').blur();
+  $('saveBox').style.display='none';
+  $('savedMsg').textContent=r.ok?n+'님, '+r.pos+'위에 올랐어요!':'이 브라우저에서는 기록을 저장할 수 없어요.';
+  Rank.render($('rankList'),r.list,r.id);sfx('pearl');
+});
+$('goRank').addEventListener('click',()=>{Rank.render($('rankAll'),Rank.load(RK),null,50);$('rkClear').textContent='기록 지우기';show('rankP')});
+$('rkBack').addEventListener('click',()=>show('start'));
+$('rkClear').addEventListener('click',e=>{const b=e.currentTarget;
+  if(b.dataset.sure){Rank.clear(RK);delete b.dataset.sure;b.textContent='기록 지우기';Rank.render($('rankAll'),[],null)}
+  else{b.dataset.sure=1;b.textContent='정말 지울까요? 한 번 더 누르세요';setTimeout(()=>{delete b.dataset.sure;b.textContent='기록 지우기'},4000)}});
+
 const syncSnd=()=>{document.querySelectorAll('.mus').forEach(e=>e.checked=!!window.Snd?.music);document.querySelectorAll('.efx').forEach(e=>e.checked=!!window.Snd?.effects)};
 document.querySelectorAll('.mus').forEach(e=>e.addEventListener('change',()=>{initAudio();window.Snd?.setMusic(e.checked);syncSnd()}));
 document.querySelectorAll('.efx').forEach(e=>e.addEventListener('change',()=>{initAudio();window.Snd?.setSfx(e.checked);syncSnd();sfx('tick')}));
