@@ -158,10 +158,12 @@ input[type=text]:focus-visible{outline:3px solid var(--sand);outline-offset:1px}
   <div class="row">
     <button id="goCam">카메라로 시작</button>
     <button id="goKbd" class="alt">키보드·터치로 해보기</button>
-    <button id="goRank" class="alt">순위 보기</button>
+    <button id="goRank" class="alt">전체 순위 보기</button>
   </div>
   <p id="msg" class="small" style="margin-top:12px"></p>
-  <p class="small" style="opacity:.5;margin:0">버전 8</p>
+  <b class="rkh">현재 순위 <span class="small">(1~5위, 오래 버틴 순)</span></b>
+  <ol id="rankHome" class="rank"></ol>
+  <p class="small" style="opacity:.5;margin:10px 0 0">버전 9</p>
   <p class="small">자연스러운 깜빡임은 점프로 치지 않아요. 키보드: ←/→ 회전, 스페이스 점프, ↑ 누르고 있기 숨쉬기. 터치: 화면 왼쪽·오른쪽 탭 회전, 가운데 탭 점프, 위쪽 누르고 있기 숨쉬기.</p>
   <p class="small">카메라 영상은 이 기기 안에서만 처리돼요. <a href="index.html">9칸 암초 피하기 모드</a></p>
 </div></section>
@@ -660,12 +662,14 @@ $('calGo').addEventListener('click',afterCalib);
 $('pz').addEventListener('click',()=>S.mode==='play'&&pause('잠시 눈을 감고 쉬어도 좋아요.'));
 $('resume').addEventListener('click',resume);
 $('recal').addEventListener('click',()=>{resumeAfterCal=true;$('hud').classList.remove('on');startCalib()});
-const home=()=>{window.Snd?.play(false);S.mode='menu';S.segs=[];$('hud').classList.remove('on');show('start')};
+const home=()=>{window.Snd?.play(false);S.mode='menu';S.segs=[];$('hud').classList.remove('on');homeRank();show('start')};
 $('home').addEventListener('click',home);$('home2').addEventListener('click',home);
 $('again').addEventListener('click',()=>{readOpts();startGame()});
 // ---------- records & ranking ----------
 const RK='turtleRank_canyon';
 let lastRun=null;
+const homeRank=()=>Rank.render($('rankHome'),Rank.load(RK),null,5);
+homeRank();
 function showRecord(played){
   const t=Math.floor(played);lastRun={t,s:S.score,d:Rank.today(),m:S.dur};
   $('rT').textContent=Rank.fmt(t);
@@ -682,7 +686,7 @@ $('saveF').addEventListener('submit',e=>{
   Rank.render($('rankList'),r.list,r.id);sfx('pearl');
 });
 $('goRank').addEventListener('click',()=>{Rank.render($('rankAll'),Rank.load(RK),null,50);$('rkClear').textContent='기록 지우기';show('rankP')});
-$('rkBack').addEventListener('click',()=>show('start'));
+$('rkBack').addEventListener('click',()=>{homeRank();show('start')});
 $('rkClear').addEventListener('click',e=>{const b=e.currentTarget;
   if(b.dataset.sure){Rank.clear(RK);delete b.dataset.sure;b.textContent='기록 지우기';Rank.render($('rankAll'),[],null)}
   else{b.dataset.sure=1;b.textContent='정말 지울까요? 한 번 더 누르세요';setTimeout(()=>{delete b.dataset.sure;b.textContent='기록 지우기'},4000)}});
