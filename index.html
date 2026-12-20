@@ -283,7 +283,7 @@ function finishCalib(){
     blinkTh:Math.min(.92,Math.max(.5,Math.max(...Object.values(D).map(s=>s.blink))+.22))};
   sm=null;gz.dir=[0,0];
   const q=a=>Math.max(...a.map(x=>x.snr));
-  if(q(CAL.x)<2.5||q(CAL.y)<2.5){$('calRun').style.display='none';$('calDone').style.display='';$('dot').style.display='none';$('calib').classList.add('mid');S.mode='calibDone'}
+  if(q(CAL.x)<2||q(CAL.y)<2){$('calRun').style.display='none';$('calDone').style.display='block';$('dot').style.display='none';$('calib').classList.add('mid');S.mode='calibDone'}
   else afterCalib();
 }
 let resumeAfterCal=false;
